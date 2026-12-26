@@ -1,0 +1,53 @@
+recorded: 2026-12-26
+cluster:
+  host: access1.cluster.wmi.amu.edu.pl
+  scheduler: slurm
+  partition: gpu_csi
+  node: g3n1
+  gpu: NVIDIA A100-SXM4-80GB
+  gpu_count: 1
+  driver: 610.43.02
+
+model:
+  hf_repo: Qwen/Qwen3.8-27B
+  revision: 37561816e66b5b9153b1b64c10968c18c1e6f4a0
+  architecture: Qwen3_5ForConditionalGeneration
+  weights_files: 18 safetensors, 51.76 GiB
+  precision: bfloat16
+  integrity: sha256 of all 19 LFS files matches the HF API for this revision
+
+engine:
+  name: vllm
+  version: 0.35.0
+  python: 3.12.16
+  torch: 2.14.0+cu130
+  transformers: 5.25.1
+  conda_env: sonata
+  launch: csi/serve_qwen38.sbatch
+  served_model_name: qwen/qwen3.8-27b
+  flags:
+    dtype: bfloat16
+    language_model_only: true
+    max_model_len: 16384
+    gpu_memory_utilization: 0.92
+    max_logprobs: 20
+    logprobs_mode: raw_logprobs
+    enable_prefix_caching: false
+    seed: 0
+  env:
+    VLLM_BATCH_INVARIANT: 0
+
+request:
+  temperature: 0.0
+  logprobs: true
+  top_logprobs: 8
+  chat_template_kwargs: {enable_thinking: false}
+
+smoke_test:
+  date: 2026-12-26
+  slurm_job: 347190
+  endpoint_ok: true
+  decision_token_logprobs: true
+  reasoning_disabled: true
+  repeat_identical: true
+  concurrent_determinism: not_tested
