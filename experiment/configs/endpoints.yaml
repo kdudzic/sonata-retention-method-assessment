@@ -1,0 +1,4 @@
+csi:
+  backend: vllm
+  base_url_file: csi/endpoint.txt
+  api_key_file: ~/.config/sonata/vllm_key

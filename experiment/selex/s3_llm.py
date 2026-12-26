@@ -96,13 +96,13 @@ class S3Output:
 class S3Selector:
     def __init__(self, model: str, prompt_name: str, run_name: str, temperature: float = 0.0, logprobs: bool = True,
                  workers: int = 8, seed: int | None = 0, provider_order: list[str] | None = None,
-                 max_cost_usd: float | None = None, max_tokens: int = 4000) -> None:
+                 max_cost_usd: float | None = None, max_tokens: int = 4000, endpoint: dict | None = None) -> None:
         self.model = model
         self.prompt_name = prompt_name
         self.max_tokens = max_tokens
         self.llm = LLM(model, run_name=run_name, temperature=temperature, logprobs=logprobs, top_logprobs=8, seed=seed,
-                       max_cost_usd=max_cost_usd)
-        if provider_order:
+                       max_cost_usd=max_cost_usd, **(endpoint or {}))
+        if provider_order and self.llm.backend == "openrouter":
             # pin to providers that return token logprobs (and keep the backend fixed for the determinism check)
             self.llm.extra_body["provider"] = {"order": list(provider_order), "allow_fallbacks": False}
         self.workers = workers

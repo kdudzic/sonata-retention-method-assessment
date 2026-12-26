@@ -16,6 +16,8 @@ FROZEN = ARTIFACTS / "frozen"
 def load(path: str | Path = CONFIGS / "experiment.yaml") -> dict:
     cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     cfg["_root"] = ROOT
+    endpoints = CONFIGS / "endpoints.yaml"
+    cfg["endpoints"] = yaml.safe_load(endpoints.read_text(encoding="utf-8")) if endpoints.exists() else {}
     cfg["results_dir"] = (ROOT / cfg.get("results_dir", "results")).resolve()
     cfg["results_dir"].mkdir(parents=True, exist_ok=True)
     return cfg

@@ -172,17 +172,23 @@ def cmd_report(cfg, a):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--results-dir", default=None)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("describe")
     p = sub.add_parser("build-lexicon"); p.add_argument("--model", default="openai/gpt-6-sol")
     sub.add_parser("leak-check")
     p = sub.add_parser("model-trial"); p.add_argument("--n", type=int, default=200)
     p = sub.add_parser("freeze"); p.add_argument("--note", default="")
-    p = sub.add_parser("score"); p.add_argument("--corpus", default="dev"); p.add_argument("--selectors", default="s0,s1,srand"); p.add_argument("--repeat", action="store_true"); p.add_argument("--post-hoc", action="store_true"); p.add_argument("--s1-seeds", default=None); p.add_argument("--label", default="posthoc")
+    p = sub.add_parser("score"); p.add_argument("--corpus", default="dev"); p.add_argument("--selectors", default="s0,s1,srand"); p.add_argument("--repeat", action="store_true"); p.add_argument("--post-hoc", action="store_true"); p.add_argument("--s1-seeds", default=None); p.add_argument("--label", default="posthoc"); p.add_argument("--open-endpoint", default=None)
     p = sub.add_parser("metrics"); p.add_argument("--corpus", default="dev")
     p = sub.add_parser("report"); p.add_argument("--corpus", default="dev")
     a = ap.parse_args()
     cfg = config.load()
+    if a.results_dir:
+        cfg["results_dir"] = config.resolve(a.results_dir)
+        cfg["results_dir"].mkdir(parents=True, exist_ok=True)
+    if getattr(a, "open_endpoint", None):
+        cfg["selectors"]["s3"]["open_endpoint"] = a.open_endpoint
     {"describe": cmd_describe, "build-lexicon": cmd_build_lexicon, "leak-check": cmd_leak_check, "model-trial": cmd_model_trial,
      "freeze": cmd_freeze, "score": cmd_score, "metrics": cmd_metrics, "report": cmd_report}[a.cmd](cfg, a)
 

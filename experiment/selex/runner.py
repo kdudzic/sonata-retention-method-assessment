@@ -128,13 +128,24 @@ def run_s1(c: Corpus, cfg: dict, shuffled_seeds: list[int] | None = None, includ
 
 
 # ----------------------------------------------------------------------------- S3
+def endpoint(cfg: dict, name: str | None) -> dict:
+    if not name or name == "openrouter":
+        return {}
+    spec = cfg["endpoints"][name]
+    base_url = spec.get("base_url") or config.resolve(spec["base_url_file"]).read_text().strip()
+    api_key = Path(spec["api_key_file"]).expanduser().read_text().strip()
+    return {"base_url": base_url, "api_key": api_key, "backend": spec["backend"]}
+
+
 def _s3_run(c: Corpus, cfg: dict, model: str, prompt: str, selector: str, variant: str, run_tag: str,
-            subset: list[str] | None = None, repeat: int = 0) -> pd.DataFrame:
+            subset: list[str] | None = None, repeat: int = 0, endpoint_name: str | None = None) -> pd.DataFrame:
     s3 = cfg["selectors"]["s3"]
     run_name = f"{c.name}_{selector}_{variant}_{run_tag}" + (f"_rep{repeat}" if repeat else "")
     sel = S3Selector(model, prompt, run_name=run_name, temperature=s3["temperature"], logprobs=True, workers=s3["workers"],
                      seed=repeat, provider_order=(s3.get("provider_order") or {}).get(model),
-                     max_cost_usd=s3.get("max_cost_usd_per_run"), max_tokens=int(s3.get("max_tokens", 4000)))
+                     max_cost_usd=s3.get("max_cost_usd_per_run"), max_tokens=int(s3.get("max_tokens", 4000)),
+                     endpoint=endpoint(cfg, endpoint_name))
+    model_id = model if endpoint_name in (None, "openrouter") else f"{model}@{endpoint_name}"
     sel.llm.raw_root = cfg["results_dir"] / "raw"
     sel.llm.raw_dir = sel.llm.raw_root / run_name
     sel.llm.raw_dir.mkdir(parents=True, exist_ok=True)
@@ -167,7 +178,7 @@ def _s3_run(c: Corpus, cfg: dict, model: str, prompt: str, selector: str, varian
     # posts outside the subset or failed get NaN score -> frame only over scored posts
     sc = pd.Series(scores)
     sub = Corpus(c.name, c.posts[c.posts.post_id.isin(sc.index)].copy(), c.authors, c.arc_key, c.arcs)
-    df = _frame(sub, sc, selector, variant, model_id=model, prompt_version=prompt, temperature=s3["temperature"], extra=extra)
+    df = _frame(sub, sc, selector, variant, model_id=model_id, prompt_version=prompt, temperature=s3["temperature"], extra=extra)
     df.attrs["cost"] = sel.llm.total_cost
     print(f"  {run_name}: {len(sc)} scored, {len(errors)} errors, {sel.llm.summary()}")
     return df
@@ -178,11 +189,11 @@ def run_s3_open(c: Corpus, cfg: dict, variants: tuple[str, ...] = ("D0", "D3-nat
     out = []
     for v in variants:
         prompt = s3["prompt_d0"] if v == "D0" else s3["prompt_d3nat"]
-        df = _s3_run(c, cfg, s3["open_model"], prompt, "S3-open", v, "open", repeat=repeat)
+        df = _s3_run(c, cfg, s3["open_model"], prompt, "S3-open", v, "open", repeat=repeat, endpoint_name=s3.get("open_endpoint"))
         out.append(df)
         if v == "D0" and repeat == 0:
             sc = df.set_index("post_id")["raw_score"]
-            out.append(_frame(c, aggregate_top_k_sum(c.posts, sc, cfg["aggregation"]["k"]), "S3-open", "D3-agg", model_id=s3["open_model"], prompt_version=prompt))
+            out.append(_frame(c, aggregate_top_k_sum(c.posts, sc, cfg["aggregation"]["k"]), "S3-open", "D3-agg", model_id=df.model_id.iloc[0], prompt_version=prompt))
     return out
 
 
@@ -191,7 +202,7 @@ def run_s3_blind(c: Corpus, cfg: dict, variants: tuple[str, ...] = ("D0", "D3-na
     out = []
     for v in variants:
         prompt = s3["prompt_blind_d0"] if v == "D0" else s3["prompt_blind_d3nat"]
-        out.append(_s3_run(c, cfg, s3["open_model"], prompt, "S3-blind", v, "blind"))
+        out.append(_s3_run(c, cfg, s3["open_model"], prompt, "S3-blind", v, "blind", endpoint_name=s3.get("open_endpoint")))
     return out
 
 

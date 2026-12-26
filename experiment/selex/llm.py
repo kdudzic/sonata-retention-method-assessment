@@ -65,8 +65,10 @@ class LLM:
     def __init__(self, model: str, run_name: str, temperature: float | None = 0.0, max_tokens: int = 4000,
                  seed: int | None = None, logprobs: bool = False, top_logprobs: int = 8, max_retries: int = 5,
                  timeout: float = 120.0, raw_root: Path | None = None, reasoning: bool = False,
-                 max_cost_usd: float | None = None) -> None:
+                 max_cost_usd: float | None = None, base_url: str | None = None, api_key: str | None = None,
+                 backend: str = "openrouter") -> None:
         self.model = model
+        self.backend = backend
         self.max_cost_usd = max_cost_usd   # hard stop: no request is sent once this run's spend passes the cap
         self.run_name = run_name
         self.temperature = temperature
@@ -75,11 +77,14 @@ class LLM:
         self.want_logprobs = logprobs
         self.top_logprobs = top_logprobs
         self.max_retries = max_retries
-        self.extra_body: dict[str, Any] = {"usage": {"include": True}}
-        if not reasoning:
-            self.extra_body["reasoning"] = {"enabled": False}
-        self.client = OpenAI(base_url=OPENROUTER_BASE_URL, api_key=read_api_key(), timeout=timeout, max_retries=0,
-                             default_headers={"X-Title": "EP-SKEL selection experiment"})
+        if backend == "vllm":
+            self.extra_body: dict[str, Any] = {"chat_template_kwargs": {"enable_thinking": reasoning}}
+        else:
+            self.extra_body = {"usage": {"include": True}}
+            if not reasoning:
+                self.extra_body["reasoning"] = {"enabled": False}
+        self.client = OpenAI(base_url=base_url or OPENROUTER_BASE_URL, api_key=api_key or read_api_key(), timeout=timeout,
+                             max_retries=0, default_headers={"X-Title": "EP-SKEL selection experiment"})
         self.total_cost = 0.0
         self.n_calls = 0
         self._lock = threading.Lock()
